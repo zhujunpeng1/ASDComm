@@ -29,7 +29,7 @@ grn   <- infer_cluster_grn(rgcca$sc_expr, tf$interactions, meta)
 sim  <- Sim.network(as.data.frame(grn$significant_edges))
 comm <- sqrt(rgcca$cor_matrix * sim)
 rownames(comm) <- colnames(comm) <- rgcca$cell_types
-```
+
 
 `Case_study.R` wraps the above into a batch loop over multiple samples.
 ```
