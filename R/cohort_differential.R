@@ -142,13 +142,19 @@ tryCatch({
     if (!is.null(g$grobs[[i]]$vp)) g$grobs[[i]]$vp$clip <- "off"
   }
 
-  idx_row <- which(g$layout$name == "row_names")
-  if (length(idx_row) > 0) g$grobs[[idx_row]]$gp <- gpar(fontsize = 12, fontface = "bold")
-  idx_col <- which(g$layout$name == "col_names")
-  if (length(idx_col) > 0) g$grobs[[idx_col]]$gp <- gpar(fontsize = 12, fontface = "bold")
-
-  grid.newpage()
-  grid.draw(g)
+  idx_row <- which(g$layout$name == "row_names")[1]
+  old_row_col <- g$layout[idx_row, "l"]
+  g$grobs[[idx_row]]$just <- "right"
+  g$grobs[[idx_row]]$hjust <- 1
+  g$grobs[[idx_row]]$x <- unit(1, "npc") - unit(3, "mm")
+  g$layout[idx_row, c("l", "r")] <- 1
+  g$widths[old_row_col] <- unit(3, "mm")
+  g$widths[1] <- unit(65, "mm")
+  g$widths[length(g$widths)] <- unit(30, "mm")
+  grid::grid.newpage()
+  pushViewport(viewport(x = 0.5, width = 0.9))
+  grid::grid.draw(g)
+  popViewport()
 }, error = function(e) { message("Heatmap failed: ", e$message) })
 
 dev.off()
@@ -157,35 +163,45 @@ dev.off()
 
 cat("\n[3/5] Lollipop chart ...\n")
 
-edge_stats <- data.frame(Edge = edge_names, logFC = res$logFC, P.Value = res$P.Value,
-                         stringsAsFactors = FALSE) %>%
-  filter(is.finite(logFC)) %>%
-  arrange(desc(abs(logFC))) %>%
-  head(20) %>%
-  arrange(logFC) %>%
-  mutate(Edge = factor(Edge, levels = unique(Edge)),
-         Color = ifelse(logFC > 0, "#D6604D", "#4393C3"),
-         Direction = ifelse(logFC > 0, "ASD > Control", "Control > ASD"))
+plot_data <- res %>%
+  filter(P.Value < 0.05) %>%
+  arrange(P.Value) %>%
+  slice_head(n = 20) %>%
+  mutate(
+    diff = logFC,
+    pval = P.Value,
+    Interaction = gsub("_", "<=>", Edge)
+  ) %>%
+  arrange(desc(pval)) %>%
+  mutate(Interaction = factor(Interaction, levels = Interaction))
 
-p_lollipop <- ggplot(edge_stats, aes(x = logFC, y = Edge, color = Color)) +
-  geom_segment(aes(xend = 0, yend = Edge), linewidth = 1.2) +
-  geom_point(aes(size = -log10(P.Value)), alpha = 0.8) +
-  scale_color_identity() +
-  scale_size_continuous(range = c(4, 12), name = "-log10(P)") +
-  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
-  labs(title = "Top Differential Cell-Cell Communication Edges",
-       x = expression("log"[2] * " Fold Change (ASD / Control)"), y = "") +
-  theme_classic(base_size = 14) +
-  theme(plot.title = element_text(face = "bold", hjust = 0.5, size = 18,
-                                  margin = margin(b = 15)),
-        axis.text.y = element_text(size = 12, color = "black"),
-        axis.title.x = element_text(face = "bold", size = 14),
-        panel.grid.major.y = element_line(color = "grey90", linewidth = 0.3),
-        legend.position = c(0.85, 0.25))
+if (nrow(plot_data) > 0) {
+  p_lollipop <- ggplot(plot_data, aes(x = diff, y = Interaction)) +
+    geom_vline(xintercept = 0, linetype = "dashed", color = "grey50", linewidth = 0.7) +
+    geom_segment(aes(xend = 0, yend = Interaction), linewidth = 1.2,
+                 color = ifelse(plot_data$diff > 0, "#D6604D", "#4393C3")) +
+    geom_point(aes(size = -log10(pval), color = ifelse(diff > 0, "#D6604D", "#4393C3")),
+               alpha = 0.8) +
+    scale_color_identity() +
+    scale_size_continuous(range = c(4, 10), name = "-log10(P)") +
+    labs(title = "Top Differential Cell-Cell Communication Edges",
+         x = expression("log"[2] * " FC (ASD / Control)"), y = "") +
+    theme_classic(base_size = 12) +
+    theme(
+      text = element_text(color = "black"),
+      plot.title = element_text(face = "bold", size = 15, hjust = 0.5,
+                                margin = margin(b = 15)),
+      axis.line = element_line(linewidth = 0.8, color = "black"),
+      axis.text.y = element_text(size = 11, color = "black",
+                                 margin = margin(r = 5)),
+      axis.title.x = element_text(size = 12, face = "bold",
+                                  margin = margin(t = 15)),
+      legend.position = "right")
 
-h <- max(6, nrow(edge_stats) * 0.25)
-ggsave(file.path(out_dir, "Figure_2_Lollipop_Warm.pdf"),
-       plot = p_lollipop, width = 5.5, height = h, device = cairo_pdf)
+  h <- max(4, nrow(plot_data) * 0.25)
+  ggsave(file.path(out_dir, "Figure_2_Lollipop_Warm.pdf"),
+         plot = p_lollipop, width = 5.5, height = h, device = cairo_pdf)
+}
 
 # ---- 4. Figure 3-4: global + cell-type metrics ----
 

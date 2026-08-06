@@ -143,39 +143,57 @@ ac_pairs <- ac_detail$Pair
 
 # Figure 1: UpSet
 cat("  [2/3] UpSet ...\n")
-all_sets  <- c(list(ASDComm = ac_pairs), liana_sets)
-all_pairs <- unique(unlist(all_sets))
-upset_mat <- as.data.frame(sapply(all_sets, function(s) as.integer(all_pairs %in% s)))
-rownames(upset_mat) <- all_pairs
-upset_mat <- as.matrix(upset_mat)
-combo_string <- apply(upset_mat, 1, function(x) paste(as.character(x), collapse = ""))
-upset_mat <- upset_mat[order(combo_string, decreasing = TRUE), ]
 
-pdf(file.path(out_dir, "Figure_1_UpSet_Intersection_Matrix.pdf"), width = 12, height = 7)
-tryCatch({
-  ht <- UpSet(upset_mat,
-    top_annotation = HeatmapAnnotation(
-      "Set Size" = anno_barplot(colSums(upset_mat), border = FALSE,
-                                gp = gpar(fill = "#4472C4")),
-      annotation_name_side = "left"),
-    right_annotation = rowAnnotation(
-      "Intersection Size" = anno_barplot(rowSums(upset_mat), border = FALSE,
-                                         gp = gpar(fill = "#ED7D31")),
-      width = unit(4, "cm")),
-    comb_order = order(rowSums(upset_mat), decreasing = TRUE),
-    set_order  = order(colSums(upset_mat), decreasing = TRUE))
-  draw(ht, padding = unit(c(2, 2, 2, 2), "cm"))
-}, error = function(e) { message("UpSet error: ", e$message) })
+pretty_names <- c(
+  "call_cellchat" = "CellChat",   "cellchat" = "CellChat",
+  "connectome"    = "Connectome",
+  "sca"           = "SCA",
+  "logfc"         = "LogFC",
+  "natmi"         = "NATMI",
+  "call_italk"    = "iTALK",      "italk"   = "iTALK")
+set_list <- c(list(ASDComm = ac_pairs), liana_sets)
+names(set_list) <- ifelse(
+  is.na(pretty_names[names(set_list)]),
+  names(set_list),
+  pretty_names[names(set_list)])
+
+m_comb <- make_comb_mat(set_list)
+ac_idx <- which(set_name(m_comb) == "ASDComm")
+if (length(ac_idx) > 0) {
+  m_comb <- m_comb[substr(comb_name(m_comb), ac_idx, ac_idx) == "1" |
+                   comb_degree(m_comb) == 1]
+}
+
+pdf(file.path(out_dir, "Figure_1_UpSet_Framework_Overlap.pdf"),
+    width = 12.0, height = 5.0)
+
+ComplexHeatmap::draw(
+  UpSet(m_comb,
+    comb_order      = order(comb_size(m_comb), decreasing = TRUE),
+    top_annotation  = upset_top_annotation(
+      m_comb, add_numbers = TRUE,
+      numbers_gp = gpar(fontsize = 10),
+      gp = gpar(fill = "#69b3a2", col = NA),
+      height = unit(4.5, "cm")),
+    right_annotation = upset_right_annotation(
+      m_comb, add_numbers = TRUE,
+      gp = gpar(fill = "black"),
+      bar_width = unit(4, "mm"),
+      width = unit(2.5, "cm")),
+    row_names_gp    = gpar(fontsize = 12, fontface = "bold"),
+    pt_size         = unit(3, "mm"),
+    lwd             = 2,
+    column_title    = "Robustness and Specificity of ASDComm against LIANA Frameworks",
+    column_title_gp = gpar(fontsize = 15, fontface = "bold")),
+  padding = unit(c(10, 5, 5, 5), "mm"))
 dev.off()
 
 # Figure 2: bubble chart
 cat("  [3/3] Bubble chart ...\n")
 
-gold_pairs <- c("L5/6-CC_Neu-NRGN-II","AST-PP_Neu-NRGN-I",
-  "L5/6-CC_OPC","AST-PP_L5/6-CC","L5/6_L5/6-CC",
-  "AST-FB_L5/6-CC","L5/6-CC_Oligodendrocytes","L5/6-CC_Neu-mat")
-source_cell  <- "L5/6-CC"
-target_cells <- c("Neu-NRGN-II","OPC","Oligodendrocytes","Neu-mat")
+source_cell  <- "Microglia"
+target_cells <- c("AST-FB", "AST-PP", "Oligodendrocytes", "OPC")
+gold_pairs   <- paste0(pmin(source_cell, target_cells), " <=> ", pmax(source_cell, target_cells))
 
 all_comm_df <- bind_rows(lapply(names(all_results), function(method_name) {
   df <- all_results[[method_name]]
@@ -186,17 +204,27 @@ all_comm_df <- bind_rows(lapply(names(all_results), function(method_name) {
   if (is.na(col_name)) return(NULL)
   src <- if ("source" %in% colnames(df)) "source" else "sender"
   tgt <- if ("target" %in% colnames(df)) "target" else "receiver"
-  df %>% transmute(source = as.character(.data[[src]]),
-                   target = as.character(.data[[tgt]]),
-                   strength = abs(as.numeric(.data[[col_name]])),
-                   method = method_name) %>% filter(source != target)
-})) %>% group_by(method, source, target) %>%
-  summarise(aggregated_strength = sum(strength, na.rm = TRUE), .groups = "drop") %>%
-  filter(aggregated_strength > 0)
+  df %>% mutate(s_raw = as.character(.data[[src]]),
+                t_raw = as.character(.data[[tgt]]),
+                strength_val = abs(as.numeric(.data[[col_name]])),
+                method = method_name) %>%
+    filter(s_raw != t_raw) %>%
+    mutate(source = pmin(s_raw, t_raw), target = pmax(s_raw, t_raw)) %>%
+    group_by(source, target, method) %>%
+    summarise(aggregated_strength = sum(strength_val, na.rm = TRUE), .groups = "drop")
+})) %>% filter(aggregated_strength > 0)
 
-geom_df_all <- ac_detail %>%
-  transmute(source = sub("_.*","",Pair), target = sub(".*_","",Pair),
-            aggregated_strength = Score, method = "asdcomm")
+geom_df_all <- as.data.frame(as.table(as.matrix(ASD_geom_matrix)))
+colnames(geom_df_all)[1:3] <- c("s_raw","t_raw","aggregated_strength")
+geom_df_all <- geom_df_all %>%
+  filter(!is.na(aggregated_strength)) %>%
+  mutate(s_raw = as.character(s_raw), t_raw = as.character(t_raw)) %>%
+  filter(s_raw != t_raw) %>%
+  mutate(source = pmin(s_raw, t_raw), target = pmax(s_raw, t_raw),
+         method = "asdcomm",
+         aggregated_strength = as.numeric(aggregated_strength)) %>%
+  group_by(source, target, method) %>%
+  summarise(aggregated_strength = sum(aggregated_strength, na.rm = TRUE), .groups = "drop")
 all_comm_df <- bind_rows(all_comm_df, geom_df_all)
 
 method_stats <- all_comm_df %>%

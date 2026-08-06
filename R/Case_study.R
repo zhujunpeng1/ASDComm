@@ -28,7 +28,7 @@ suppressPackageStartupMessages({
   library(WGCNA)
 })
 
-source("functions.R")
+source("_functions.R")
 
 # ---- config ----
 PROJ_ROOT <- getwd()
@@ -87,7 +87,7 @@ for (s in seq_len(nrow(SAMPLES))) {
   sc_expr <- final_expr[, meta_data$cell, drop = FALSE]
 
   # 3. RGCCA
-  rgcca_res <- compute_rgcca_correlation(sc_expr, lr$genes, tf$genes, meta_data)
+  rgcca_res <- compute_rgcca_correlation(sc_expr, meta_data)
   cor_matrix <- rgcca_res$cor_matrix
   cell_types <- rgcca_res$cell_types
   sc_expr    <- rgcca_res$sc_expr
@@ -121,3 +121,4 @@ for (s in seq_len(nrow(SAMPLES))) {
 }
 
 cat(sprintf("\nDone. Matrices saved to: %s\n", OUT_DIR))
+

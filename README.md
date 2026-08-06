@@ -14,22 +14,24 @@ setwd("path/to/ASDComm")
 source("_functions.R")
 
 # Load prior knowledge
-lr <- extract_ligand_receptor_genes("data/LR_merged.csv")
+lr <- extract_ligand_receptor_genes("data/LR_database.csv")
 tf <- extract_tf_target_interactions()
 
 # Preprocess and align with metadata
-expr  <- preprocess_expression_data("filtered_continuous_cells.tsv.gz", lr$genes, tf$genes)
-meta  <- readxl::read_excel("meta_BA24_1823_Control.xlsx")
+expr    <- preprocess_expression_data("filtered_continuous_cells.tsv.gz", lr$genes, tf$genes)
+meta    <- readxl::read_excel("meta_BA24_1823_Control.xlsx")
+meta    <- meta %>% filter(cell %in% colnames(expr)) %>% arrange(match(cell, colnames(expr)))
+sc_expr <- expr[, meta$cell, drop = FALSE]
 
 # Cross-cell-type correlation and GRN inference
-rgcca <- compute_rgcca_correlation(expr, lr$genes, tf$genes, meta)
+rgcca <- compute_rgcca_correlation(sc_expr, meta)
 grn   <- infer_cluster_grn(rgcca$sc_expr, tf$interactions, meta)
 
 # Fuse into communication matrix
+cor  <- rgcca$cor_matrix
 sim  <- Sim.network(as.data.frame(grn$significant_edges))
-comm <- sqrt(rgcca$cor_matrix * sim)
+comm <- sqrt(cor * sim)
 rownames(comm) <- colnames(comm) <- rgcca$cell_types
-
 
 `Case_study.R` wraps the above into a batch loop over multiple samples.
 ```

@@ -63,7 +63,7 @@ preprocess_expression_data <- function(expr_file, lr_genes, tf_genes) {
   target_genes <- intersect(c(lr_genes, tf_genes), rownames(norm_expr))
   stopifnot(length(target_genes) > 0)
 
-  final_expr <- as.matrix(norm_expr[target_genes, , drop = FALSE])
+  final_expr <- norm_expr[target_genes, , drop = FALSE]
 
   cat(sprintf("  Genes retained after functional filtering: %d / %d\n",
               length(target_genes), nrow(norm_expr)))
@@ -72,32 +72,41 @@ preprocess_expression_data <- function(expr_file, lr_genes, tf_genes) {
 }
 
 # --------------------------------------------------------------------------- #
-# RGCCA cross-block correlation
+# RGCCA cell-type correlation
 # --------------------------------------------------------------------------- #
 
-# Split genes into LG (ligands + receptors) and TG (TFs + targets) blocks,
-# excluding overlapping genes from LG. Run regularised GCCA and extract the
-# cross-block correlation as a cell-type communication matrix.
-compute_rgcca_correlation <- function(sc_expr, lr_genes, tf_genes, meta_data) {
+# One expression block per cell type. RGCCA maximises pairwise covariances
+# across blocks (scheme = "centroid", design matrix with diag = 0).
+# Correlation of the resulting latent scores yields a cell-type ?? cell-type
+# correlation matrix; negative values are truncated to zero.
+compute_rgcca_correlation <- function(sc_expr, meta_data) {
 
-  LG <- lr_genes[lr_genes %in% rownames(sc_expr)]
-  TG <- tf_genes[tf_genes %in% rownames(sc_expr)]
-
-  overlap <- intersect(LG, TG)
-  LG <- setdiff(LG, overlap)
-  TG <- setdiff(TG, overlap)
-
-  stopifnot(length(LG) > 0 && length(TG) > 0)
-
-  blocks <- list(t(sc_expr[LG, , drop = FALSE]), t(sc_expr[TG, , drop = FALSE]))
-  names(blocks) <- c("Ligands_Receptors", "TFs_Targets")
-
-  rgcca_res <- rgcca(blocks, method = "rgcca", tau = c(1, 1), ncomp = c(1, 1),
-                     scheme = "factorial", scale = TRUE, verbose = FALSE)
-
-  cor_matrix <- cor(rgcca_res$Y[[1]], rgcca_res$Y[[2]])
   cell_types <- unique(meta_data$cluster)
+  n_types    <- length(cell_types)
+
+  # Build one block per cell type
+  expr_blocks <- lapply(cell_types, function(ct) {
+    cells <- meta_data$cell[meta_data$cluster == ct]
+    sc_expr[, cells, drop = FALSE]
+  })
+  names(expr_blocks) <- cell_types
+
+  # All off-diagonal pairs connected
+  design <- matrix(1, n_types, n_types)
+  diag(design) <- 0
+  colnames(design) <- rownames(design) <- cell_types
+
+  gcca_result <- rgcca(blocks     = expr_blocks,
+                       connection = design,
+                       scale      = FALSE,
+                       scheme     = "centroid",
+                       ncomp      = rep(1, n_types))
+
+  comp_mat   <- sapply(gcca_result$Y, function(x) x[, 1])
+  cor_matrix <- cor(comp_mat)
+  diag(cor_matrix) <- 1
   rownames(cor_matrix) <- colnames(cor_matrix) <- cell_types
+  cor_matrix <- pmax(cor_matrix, 0)
 
   cat(sprintf("  Cell types identified: %d\n", length(cell_types)))
 
@@ -110,16 +119,21 @@ compute_rgcca_correlation <- function(sc_expr, lr_genes, tf_genes, meta_data) {
 
 # Spearman correlation adjacency with locked-noise imputation for invariant
 # genes (seed = 12345). Returns a square matrix over gene_list.
+# Compute Spearman correlation adjacency. exp_data is genes x cells; invariant
+# positions are initialised with locked noise (seed = 12345).
 compute_gene_adjacency <- function(exp_data, gene_list) {
-  keep_genes <- gene_list[gene_list %in% colnames(exp_data)]
-  if (length(keep_genes) == 0) return(matrix(NA, length(gene_list), length(gene_list)))
+  sd_vals    <- apply(exp_data, 1, sd, na.rm = TRUE)
+  keep_genes <- rownames(exp_data)[!is.na(sd_vals) & sd_vals > 0]
+  keep_genes <- keep_genes[keep_genes %in% gene_list]
 
-  cor_full <- matrix(0, length(gene_list), length(gene_list))
-  rownames(cor_full) <- colnames(cor_full) <- gene_list
+  set.seed(12345)
+  cor_full <- matrix(rnorm(length(gene_list)^2, mean = 0, sd = 1e-6),
+                     nrow = length(gene_list), ncol = length(gene_list),
+                     dimnames = list(gene_list, gene_list))
   diag(cor_full) <- 1
 
   if (length(keep_genes) > 1) {
-    cor_active <- suppressWarnings(cor(t(exp_data[, keep_genes, drop = FALSE]),
+    cor_active <- suppressWarnings(cor(t(exp_data[keep_genes, , drop = FALSE]),
                                        method = "spearman"))
     set.seed(12345)
     cor_active[is.na(cor_active)] <- rnorm(sum(is.na(cor_active)), mean = 0, sd = 1e-6)
@@ -135,8 +149,8 @@ compute_gene_adjacency <- function(exp_data, gene_list) {
 # Edges are filtered by the TF-target prior and Z-score (p < 0.05, two-tailed).
 infer_cluster_grn <- function(sc_expr, tf_interactions, meta_data) {
 
-  all_genes <- rownames(sc_expr)
-  expr_t    <- t(sc_expr)
+  expr_t    <- sc_expr
+  all_genes <- rownames(expr_t)
   N         <- ncol(expr_t)
   clusters  <- unique(meta_data$cluster)
 

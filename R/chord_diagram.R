@@ -1,5 +1,11 @@
 ﻿################################################################################
-## Figure 7-8: Chord diagrams + bar plots (fixed-threshold), Excel supplement.
+## Spatial specificity: chord diagrams + bar plots (fixed-threshold)
+## Compares ACC (BA24) and PFC communication networks.
+##
+## Requires two communication matrices in the workspace:
+##   ASD_comm_ACC — ASD communication matrix for ACC (BA24)
+##   ASD_comm_PFC — ASD communication matrix for PFC
+##   These are produced by Case_study.R. Assign them before sourcing this script.
 ################################################################################
 
 library(CellChat)
@@ -10,11 +16,12 @@ library(patchwork)
 library(openxlsx)
 
 PROJ_ROOT <- getwd()
-out_dir <- file.path(PROJ_ROOT, "output")
+out_dir   <- file.path(PROJ_ROOT, "output")
 if (!dir.exists(out_dir)) dir.create(out_dir, recursive = TRUE)
 
-ASD_comm_ACC <- ASD_communication_5278
-ASD_comm_PFC <- ASD_communication_5278
+stopifnot(exists("ASD_comm_ACC"), exists("ASD_comm_PFC"))
+
+# ---- threshold and palette ----
 
 fixed_threshold <- 0.20
 cat(sprintf("Threshold: %.2f\n", fixed_threshold))
@@ -28,7 +35,6 @@ names(my_color_palette) <- all_cell_types
 
 # ---- helpers ----
 
-# Hard-threshold, symmetrise, zero diagonal.
 filter_matrix_by_threshold <- function(comm_mat, threshold) {
   cell_types <- sort(intersect(rownames(comm_mat), colnames(comm_mat)))
   wt <- comm_mat[cell_types, cell_types]
@@ -38,7 +44,6 @@ filter_matrix_by_threshold <- function(comm_mat, threshold) {
   return(wt)
 }
 
-# Links and flow per cell type.
 compute_communication_metrics <- function(comm_mat, region_name, threshold) {
   wt_filtered <- filter_matrix_by_threshold(comm_mat, threshold)
   data.frame(Cell      = rownames(wt_filtered),
@@ -47,7 +52,6 @@ compute_communication_metrics <- function(comm_mat, region_name, threshold) {
              Group     = region_name)
 }
 
-# Chord diagram for one brain region.
 plot_chord_diagram <- function(comm_mat_input, region_name, threshold) {
   cat(sprintf("Chord: %s ...\n", region_name))
   combined_weight <- filter_matrix_by_threshold(comm_mat_input, threshold)
@@ -70,7 +74,8 @@ plot_chord_diagram <- function(comm_mat_input, region_name, threshold) {
       circos.text(mean(xlim), 0.2, sector.name, facing = "clockwise",
                   niceFacing = TRUE, adj = c(0, 0.5), cex = 1.3, font = 2)
     }, bg.border = NA)
-    title(paste("Intercellular Communication:", region_name), cex.main = 1.8, line = -4)
+    title(paste("Intercellular Communication:", region_name),
+          cex.main = 1.8, line = -4)
   }, error = function(e) {
     message(paste("Chord error for", region_name, ":", e$message))
   })
@@ -81,18 +86,19 @@ plot_chord_diagram <- function(comm_mat_input, region_name, threshold) {
 
 # ---- chord diagrams ----
 
-if (exists("ASD_comm_PFC"))  plot_chord_diagram(ASD_comm_PFC,  "PFC",  fixed_threshold)
-if (exists("ASD_comm_ACC")) plot_chord_diagram(ASD_comm_ACC, "ACC", fixed_threshold)
+plot_chord_diagram(ASD_comm_ACC, "ACC", fixed_threshold)
+plot_chord_diagram(ASD_comm_PFC, "PFC", fixed_threshold)
 
 # ---- bar plot ----
 
 cat("\nBar plot ...\n")
 
-df_pfc <- compute_communication_metrics(ASD_comm_PFC,  "PFC",  fixed_threshold)
 df_acc <- compute_communication_metrics(ASD_comm_ACC, "ACC", fixed_threshold)
+df_pfc <- compute_communication_metrics(ASD_comm_PFC, "PFC", fixed_threshold)
 
-plot_data_abs <- rbind(df_pfc, df_acc)
-plot_data_abs$Cell  <- factor(plot_data_abs$Cell, levels = sort(unique(plot_data_abs$Cell)))
+plot_data_abs <- rbind(df_acc, df_pfc)
+plot_data_abs$Cell  <- factor(plot_data_abs$Cell,
+                              levels = sort(unique(plot_data_abs$Cell)))
 plot_data_abs$Group <- factor(plot_data_abs$Group, levels = c("ACC", "PFC"))
 my_colors <- c("ACC" = "#00BFC4", "PFC" = "#F8766D")
 
@@ -123,7 +129,7 @@ ggsave(file.path(out_dir, "Barplot_ACC_vs_PFC.pdf"),
        theme(legend.position = "right", legend.title = element_text(face = "bold")),
        width = 14, height = 6)
 
-# ---- Excel ----
+# ---- Excel supplement ----
 
 cat("\nExporting Excel supplement ...\n")
 
@@ -143,11 +149,14 @@ data_style   <- createStyle(halign = "center")
 
 export_tables <- list(
   "Table_S1" = list(df = plot_data_export,
-    caption = sprintf("Table S1. Links and information flow across cell types in ACC and PFC (threshold = %.2f).", fixed_threshold)),
+    caption = sprintf("Table S1. Links and information flow across cell types in ACC (BA24) and PFC (threshold = %.2f).",
+                      fixed_threshold)),
   "Table_S2" = list(df = df_acc_export,
-    caption = sprintf("Table S2. Filtered weight matrix for ACC (threshold > %.2f).", fixed_threshold)),
+    caption = sprintf("Table S2. Filtered weight matrix for ACC (BA24) (threshold > %.2f).",
+                      fixed_threshold)),
   "Table_S3" = list(df = df_pfc_export,
-    caption = sprintf("Table S3. Filtered weight matrix for PFC (threshold > %.2f).", fixed_threshold)))
+    caption = sprintf("Table S3. Filtered weight matrix for PFC (threshold > %.2f).",
+                      fixed_threshold)))
 
 for (sheet_name in names(export_tables)) {
   item <- export_tables[[sheet_name]]
