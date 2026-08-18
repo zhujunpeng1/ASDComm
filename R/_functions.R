@@ -77,7 +77,7 @@ preprocess_expression_data <- function(expr_file, lr_genes, tf_genes) {
 
 # One expression block per cell type. RGCCA maximises pairwise covariances
 # across blocks (scheme = "centroid", design matrix with diag = 0).
-# Correlation of the resulting latent scores yields a cell-type ?? cell-type
+# Correlation of the resulting latent scores yields a cell-type �� cell-type
 # correlation matrix; negative values are truncated to zero.
 compute_rgcca_correlation <- function(sc_expr, meta_data) {
 
@@ -146,7 +146,8 @@ compute_gene_adjacency <- function(exp_data, gene_list) {
 
 # Leave-one-cluster-out LIONESS: for each cell type, remove its cells,
 # recompute the adjacency, and derive the cluster-specific differential network.
-# Edges are filtered by the TF-target prior and Z-score (p < 0.05, two-tailed).
+# Only TF-target prior pairs are extracted; edges are retained when the
+# one-tailed activation Z-score is significant (p < 0.05).
 infer_cluster_grn <- function(sc_expr, tf_interactions, meta_data) {
 
   expr_t    <- sc_expr
@@ -160,7 +161,8 @@ infer_cluster_grn <- function(sc_expr, tf_interactions, meta_data) {
     select(gene1 = tf, gene2 = target) %>%
     mutate(g1 = pmin(gene1, gene2), g2 = pmax(gene1, gene2)) %>%
     transmute(gene1 = g1, gene2 = g2) %>%
-    distinct()
+    distinct() %>%
+    filter(gene1 %in% all_genes & gene2 %in% all_genes)
 
   filtered_list <- lapply(seq_along(clusters), function(i) {
     cl_name  <- clusters[i]
@@ -183,18 +185,17 @@ infer_cluster_grn <- function(sc_expr, tf_interactions, meta_data) {
     mat_mean   <- mean(upper_vals, na.rm = TRUE)
     mat_sd     <- sd(upper_vals, na.rm = TRUE)
 
-    edge_df <- as.data.frame(as.table(net_cl), stringsAsFactors = FALSE)
-    colnames(edge_df) <- c("V1", "V2", "Score")
+    # Extract prior-pair scores by direct matrix-coordinate indexing
+    # (avoids materialising the full edge table).
+    extracted_scores <- net_cl[cbind(all_prior_pairs$gene1, all_prior_pairs$gene2)]
 
-    edge_df %>%
-      filter(V1 != V2) %>%
-      mutate(gene1 = pmin(V1, V2), gene2 = pmax(V1, V2)) %>%
-      semi_join(all_prior_pairs, by = c("gene1", "gene2")) %>%
+    all_prior_pairs %>%
       mutate(
+        Score         = extracted_scores,
         cluster_index = cl_index,
         cluster_name  = cl_name,
         Z_score       = (Score - mat_mean) / mat_sd,
-        p_value       = 2 * pnorm(-abs(Z_score)),
+        p_value       = pnorm(Z_score, lower.tail = FALSE),
         biadjacency   = as.integer(p_value < 0.05)
       )
   })
