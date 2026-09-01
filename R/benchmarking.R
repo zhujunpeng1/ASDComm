@@ -17,8 +17,8 @@ PROJ_ROOT <- getwd()
 out_dir <- file.path(PROJ_ROOT, "output")
 if (!dir.exists(out_dir)) dir.create(out_dir, recursive = TRUE)
 
-TARGET_COHORT <- "ASD"
-TARGET_SAMPLE <- "5278"
+TARGET_COHORT <- "Control"
+TARGET_SAMPLE <- "1823"
 LIANA_WORKDIR <- file.path(PROJ_ROOT, "data", TARGET_COHORT,
                            sprintf("filtered_cells_%s_BA24", TARGET_SAMPLE))
 
@@ -120,14 +120,14 @@ all_results <- c(liana_res1, liana_res2)
 if (!exists("Control_communication_1823")) {
   stop("Baseline matrix 'Control_communication_1823' not found. Run Case_study.R first.")
 }
-ASD_geom_matrix <- Control_communication_1823
+control_geom_matrix <- Control_communication_1823
 
 # symmetrise ASDComm
 cat("  [1/3] Extracting top edges ...\n")
 top50_df   <- extract_top_edges(all_results)
 liana_sets <- split(top50_df$pair, top50_df$method)
 
-mat_geom_temp <- as.matrix(ASD_geom_matrix)
+mat_geom_temp <- as.matrix(control_geom_matrix)
 mat_geom_temp[lower.tri(mat_geom_temp, diag = TRUE)] <- NA
 
 ac_detail <- as.data.frame(as.table(mat_geom_temp))
@@ -214,7 +214,7 @@ all_comm_df <- bind_rows(lapply(names(all_results), function(method_name) {
     summarise(aggregated_strength = sum(strength_val, na.rm = TRUE), .groups = "drop")
 })) %>% filter(aggregated_strength > 0)
 
-geom_df_all <- as.data.frame(as.table(as.matrix(ASD_geom_matrix)))
+geom_df_all <- as.data.frame(as.table(as.matrix(control_geom_matrix)))
 colnames(geom_df_all)[1:3] <- c("s_raw","t_raw","aggregated_strength")
 geom_df_all <- geom_df_all %>%
   filter(!is.na(aggregated_strength)) %>%
