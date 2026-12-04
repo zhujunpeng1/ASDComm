@@ -27,11 +27,11 @@ Run the commands below from the repository root.
 
 ## Build a network from expression data
 
-The study expression data are available from the [UCSC Cell Browser](https://cells.ucsc.edu/?ds=autism).
+Download `exprMatrix.tsv.gz` and `meta.tsv` from the [UCSC Cell Browser](https://cells.ucsc.edu/autism/downloads.html). UCSC provides this matrix as log2-transformed UMI counts. Match expression columns to nucleus IDs in the metadata and pool the retained nuclei by diagnosis, with separate inputs for ACC, PFC and the combined regions.
 
 Set `ASD_EXPRESSION_ROOT` to a directory containing `meta.tsv` and the selected expression matrix (`ASD_ACC.tsv` or `ASD_ACC.tsv.gz` in this example). `meta.tsv` needs the columns `cell`, `cluster`, `diagnosis` and `region`. The expression matrix has genes in rows and nuclei in columns, with a gene identifier column named `gene` or `gene_ID`. The remaining column names must match `cell` in the metadata.
 
-Set `ASD_LR_DB` to the merged ligand–receptor CSV, with ligand and receptor entries in the last two columns. The code uses human DoRothEA A–C interactions from the installed R package.
+Set `ASD_LR_DB` to the merged ligand–receptor CSV, with ligand and receptor entries in the last two columns. The code uses human DoRothEA A–C interactions from the installed R package. See the [prior data notes](../data/priors) for sources.
 
 ```sh
 export ASD_EXPRESSION_ROOT=./expression
