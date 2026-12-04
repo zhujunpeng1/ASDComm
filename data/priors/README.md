@@ -8,7 +8,7 @@
 | [`prior_supported_modules.csv`](prior_supported_modules.csv) | The ligand, receptor, TF and targets in each perturbation module, with the assigned cell types and receptor-to-TF path. |
 | [`receptor_baseline_gene_universe.csv`](receptor_baseline_gene_universe.csv) | The 44 receptor genes used for the expression baseline in each region and replicate. |
 
-The pair list comes from the study's selected interactions in [OmniPath](https://omnipathdb.org/). These files describe the simulation design. The manuscript scripts summarize the saved simulation readouts in the analysis archive.
+The pair list comes from the study's selected interactions in [OmniPath](https://omnipathdb.org/). These files describe the simulation design. The method comparison script summarizes saved simulation readouts.
 
 ## Sources for network and cascade analysis
 
@@ -19,4 +19,4 @@ The pair list comes from the study's selected interactions in [OmniPath](https:/
 
 The linked providers distribute the original databases under their own terms.
 
-For the input layout and commands, see the [run guide](../../docs/manuscript-analysis.md).
+See the [Quick Start](../../README.md#quick-start) for the input layout and commands.

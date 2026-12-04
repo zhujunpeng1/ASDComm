@@ -1,6 +1,6 @@
-# Command-line entry point for ASDComm network inference and manuscript analyses.
+# Command-line entry point for ASDComm.
 
-# Order matches the manuscript results and the figure assembly input directories.
+# The order determines the numbered analysis output folders.
 ANALYSIS_NAMES <- c(
   "network_score_distribution",
   "regional_network_comparison",

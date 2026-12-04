@@ -1,4 +1,4 @@
-# Draw manuscript panels from saved R plot objects and input tables.
+# Draw figure panels from saved R plot objects and input tables.
 
 draw_result <- function(workspace, out, number, draw) {
   plot <- new.env(parent = environment(draw_result))

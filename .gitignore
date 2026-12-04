@@ -39,16 +39,11 @@ vignettes/*.pdf
 # R Environment Variables
 .Renviron
 
-# Generated documentation
-/docs/site/
-
 # translation temp files
 po/*~
 
 # RStudio Connect folder
 rsconnect/
 
-# Local outputs from the manuscript scripts
+# Analysis outputs
 /reproduced/
-/reproduced_figures/
-__pycache__/
