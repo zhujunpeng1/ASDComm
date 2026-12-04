@@ -266,6 +266,6 @@ if (sys.nframe() == 0L) {
     invisible(Sys.setlocale("LC_CTYPE", "English_United States.utf8"))
   }
   code_dir <- dirname(dirname(dirname(this_file)))
-  source(file.path(code_dir, "main.R"), encoding = "UTF-8")
+  source(file.path(code_dir, "R", "main.R"), encoding = "UTF-8")
   thesis_main(forced_analysis = "regional_network_comparison", code_dir = code_dir)
 }

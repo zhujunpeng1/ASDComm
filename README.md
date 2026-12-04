@@ -11,20 +11,20 @@ Network inference uses R with `data.table`, `R.utils`, `tidyverse`, `dorothea`, 
 
 ## Pooled-network workflow
 
-The six-group analysis uses [main.R](main.R) and the [manuscript analysis scripts](R/analysis). See the [run guide](docs/manuscript-analysis.md) for inputs and commands.
+The six-group analysis uses [R/main.R](R/main.R) and the [manuscript analysis scripts](R/analysis). See the [run guide](docs/manuscript-analysis.md) for inputs and commands.
 
 ## Quick Start
 
 Run from the repository root. Set `ASD_EXPRESSION_ROOT` and `ASD_LR_DB` to build a network from expression data.
 
 ```sh
-Rscript --vanilla main.R build-network ASD_ACC
+Rscript --vanilla R/main.R build-network ASD_ACC
 ```
 
 Set `ASD_PROJECT_ROOT` to the saved analysis inputs to generate the manuscript tables and figures.
 
 ```sh
-Rscript --vanilla main.R all --figures
+Rscript --vanilla R/main.R all --figures
 ```
 
 ## Downstream Analysis

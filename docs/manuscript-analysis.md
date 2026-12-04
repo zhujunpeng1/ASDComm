@@ -1,12 +1,12 @@
 # Pooled-network manuscript analyses
 
-Use `main.R` to build pooled ASDComm networks and run the analyses below.
+Use `R/main.R` to build pooled ASDComm networks and run the analyses below.
 
 ## Scripts
 
 | File | Purpose | Manuscript figure |
 | --- | --- | --- |
-| `main.R` | Build one ASDComm network or run the manuscript analyses | |
+| [`R/main.R`](../R/main.R) | Build one ASDComm network or run the manuscript analyses | |
 | `R/network.R` | Build RGCCA expression profiles, estimate cell-type GRNs and combine the two score matrices | |
 | [`network_score_distribution.R`](../R/analysis/network_score_distribution.R) | Summarize six networks and their communication score distributions | Fig. 2 |
 | [`regional_network_comparison.R`](../R/analysis/regional_network_comparison.R) | Compare the ACC and PFC networks within each diagnostic group | Fig. 3 |
@@ -15,7 +15,7 @@ Use `main.R` to build pooled ASDComm networks and run the analyses below.
 | [`method_comparison.R`](../R/analysis/method_comparison.R) | Compare top-50 overlap, localization of simulated target cell types and directional agreement with published mouse recordings | Fig. 6 |
 | `R/plotting.R`, `scripts/compose_figures.py` | Render English panels and assemble the result figures | |
 
-Run the analysis scripts through `main.R` or call them directly with `Rscript`.
+Run the analysis scripts through `R/main.R` or call them directly with `Rscript`.
 
 ## Requirements
 
@@ -36,7 +36,7 @@ Set `ASD_LR_DB` to the merged ligand–receptor CSV, with ligand and receptor en
 ```sh
 export ASD_EXPRESSION_ROOT=./expression
 export ASD_LR_DB=./merged_ligand_receptor.csv
-Rscript --vanilla main.R build-network ASD_ACC
+Rscript --vanilla R/main.R build-network ASD_ACC
 ```
 
 Valid data set names are `Control_all`, `ASD_all`, `Control_ACC`, `ASD_ACC`, `Control_PFC` and `ASD_PFC`. The output under `reproduced/reconstructed_networks/` contains the expression correlation, GRN similarity and communication matrices. A new build requires memory for several dense gene-by-gene matrices.
@@ -52,8 +52,8 @@ Set `ASD_PROJECT_ROOT` to a local copy of the study's analysis archive. Keep the
 
 ```sh
 export ASD_PROJECT_ROOT=./analysis_archive
-Rscript --vanilla main.R all --figures
-Rscript --vanilla main.R differential_communication --figures
+Rscript --vanilla R/main.R all --figures
+Rscript --vanilla R/main.R differential_communication --figures
 Rscript --vanilla R/analysis/differential_communication.R --figures
 python scripts/compose_figures.py --input reproduced --output reproduced_figures
 ```

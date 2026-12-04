@@ -38,15 +38,15 @@ run_analysis <- function(name, config, figures = FALSE) {
   invisible(out)
 }
 
-thesis_main <- function(forced_analysis = NULL, code_dir = dirname(script_path())) {
+thesis_main <- function(forced_analysis = NULL, code_dir = dirname(dirname(script_path()))) {
   if (.Platform$OS.type == "windows") {
     invisible(Sys.setlocale("LC_CTYPE", "English_United States.utf8"))
   }
   args <- commandArgs(TRUE)
   if (any(args %in% c("--help", "-h"))) {
     cat(
-      "Rscript --vanilla main.R [all|analysis-name|1–5] [--figures]\n",
-      "Rscript --vanilla main.R build-network <dataset>\n\n",
+      "Rscript --vanilla R/main.R [all|analysis-name|1–5] [--figures]\n",
+      "Rscript --vanilla R/main.R build-network <dataset>\n\n",
       "Analysis names:\n",
       paste0("  ", seq_along(ANALYSIS_NAMES), ". ", ANALYSIS_NAMES, "\n", collapse = ""),
       sep = ""
@@ -58,7 +58,7 @@ thesis_main <- function(forced_analysis = NULL, code_dir = dirname(script_path()
   config <- thesis_config(code_dir)
   if (length(mode) && identical(mode[1L], "build-network")) {
     if (!is.null(forced_analysis) || length(mode) != 2L || figures) {
-      stop("Network build usage: Rscript --vanilla main.R build-network ASD_ACC")
+      stop("Network build usage: Rscript --vanilla R/main.R build-network ASD_ACC")
     }
     expression_root <- normalizePath(Sys.getenv("ASD_EXPRESSION_ROOT", unset = config$workspace),
       winslash = "/", mustWork = TRUE)
