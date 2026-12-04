@@ -1,44 +1,36 @@
 # ASDComm
-An R-based computational framework for calculating cell-cell communication strength matrices in ASD by integrating GRNs and snRNA-seq data.
+
+ASDComm estimates cell-cell communication scores from single-nucleus RNA sequencing (snRNA-seq) data.
 ## Overview
-ASDComm overcomes the inherent limitations of relying solely on ligand-receptor expression analysis. By integrating cross-cell-type expression profile correlations with cell-type-specific GRN similarities, it provides a robust and biologically interpretable perspective for elucidating CCC dysregulation in ASD.
+
+ASDComm combines expression profile correlations with overlap between cell type-specific gene regulatory networks (GRNs). The manuscript uses these scores to compare cortical communication in autism spectrum disorder (ASD) and control groups.
 ![Workflow of ASDComm](Workflow.png)
 ## Dependencies
-This framework is built entirely in R. Please ensure you have installed the following core packages:
-- **Inference:** `data.table`, `tidyverse`, `dorothea`, `RGCCA`, `readxl`, `pracma`, `igraph`, `WGCNA`
-- **Visualisation:** `CellChat`, `limma`, `pheatmap`, `ggplot2`, `ggrepel`, `RColorBrewer`, `scales`, `patchwork`, `circlize`, `moments`, `ComplexHeatmap`, `tidygraph`, `ggraph`, `OmnipathR`
+
+Network inference uses R with `data.table`, `R.utils`, `tidyverse`, `dorothea`, `RGCCA`, `igraph`. See the [run guide](docs/manuscript-analysis.md#requirements) for plotting and figure assembly dependencies.
+
+## Pooled-network workflow
+
+The six-group analysis uses [main.R](main.R) and the [manuscript analysis scripts](R/analysis). See the [run guide](docs/manuscript-analysis.md) for inputs and commands.
 
 ## Quick Start
-```r
-setwd("path/to/ASDComm")
-source("_functions.R")
 
-# Load prior knowledge
-lr <- extract_ligand_receptor_genes("data/LR_database.csv")
-tf <- extract_tf_target_interactions()
+Run from the repository root. Set `ASD_EXPRESSION_ROOT` and `ASD_LR_DB` to build a network from expression data.
 
-# Preprocess and align with metadata
-expr    <- preprocess_expression_data("filtered_continuous_cells.tsv.gz", lr$genes, tf$genes)
-meta    <- readxl::read_excel("meta_BA24_1823_Control.xlsx")
-meta    <- meta %>% filter(cell %in% colnames(expr)) %>% arrange(match(cell, colnames(expr)))
-sc_expr <- expr[, meta$cell, drop = FALSE]
+```sh
+Rscript --vanilla main.R build-network ASD_ACC
+```
 
-# Cross-cell-type correlation and GRN inference
-rgcca <- compute_rgcca_correlation(sc_expr, meta)
-grn   <- infer_cluster_grn(rgcca$sc_expr, tf$interactions, meta)
+Set `ASD_PROJECT_ROOT` to the saved analysis inputs to generate the manuscript tables and figures.
 
-# Fuse into communication matrix
-cor  <- rgcca$cor_matrix
-sim  <- Sim.network(as.data.frame(grn$significant_edges))
-comm <- sqrt(cor * sim)
-rownames(comm) <- colnames(comm) <- rgcca$cell_types
-
-`Case_study.R` wraps the above into a batch loop over multiple samples.
+```sh
+Rscript --vanilla main.R all --figures
 ```
 
 ## Downstream Analysis
-ASDComm supports comprehensive downstream evaluations, including:
-* Network Topology and Distribution Statistics
-* Differential Cell Communication Analysis
-* Construction of Multi-scale Pathogenic Cascades
-* Spatial Specificity Assessment (ACC vs. PFC)
+
+- Six communication networks and score distributions
+- Regional network comparison (ACC and PFC)
+- Differential cell-cell communication
+- Regulatory cascade analysis
+- Comparison with six other methods
